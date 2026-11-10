@@ -1,0 +1,176 @@
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useNav } from '../store/nav';
+import { ROOM_MAP, roomAngle, roomPosition } from '../lib/rooms';
+import { pointerDrag } from './pointerState';
+
+const SPAWN: [number, number, number] = [0, 2.2, 9];
+const EYE_HEIGHT = 2.2;
+const MOVE_SPEED = 4.5;
+const ARENA_RADIUS = 9.4;
+const PORTAL_RADIUS = 7;
+
+function clampAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** 目标朝向角：从 from 看向 to 时的 yaw（YXZ 顺序，yaw=0 朝 -Z） */
+function yawToTarget(from: [number, number, number], to: [number, number, number]): number {
+  const dx = to[0] - from[0];
+  const dz = to[2] - from[2];
+  return Math.atan2(-dx, -dz);
+}
+
+// 第一人称控制器：WASD / 方向键移动 + 拖动鼠标环视 + 虚拟摇杆 + 进出房间镜头飞行
+export function Controls() {
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const yawRef = useRef(0);
+  const pitchRef = useRef(0);
+  const keysRef = useRef<Set<string>>(new Set());
+  const draggingRef = useRef(false);
+  const lastRef = useRef({ x: 0, y: 0 });
+  const dragDistRef = useRef(0);
+
+  // 键盘
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      keysRef.current.add(e.code);
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.code);
+    };
+    const blur = () => keysRef.current.clear();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  // 拖动环视（鼠标与触屏共用 pointer 事件）
+  useEffect(() => {
+    const el = gl.domElement;
+    const onDown = (e: PointerEvent) => {
+      draggingRef.current = true;
+      dragDistRef.current = 0;
+      pointerDrag.moved = false;
+      lastRef.current = { x: e.clientX, y: e.clientY };
+      el.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!draggingRef.current) return;
+      const dx = e.clientX - lastRef.current.x;
+      const dy = e.clientY - lastRef.current.y;
+      lastRef.current = { x: e.clientX, y: e.clientY };
+      dragDistRef.current += Math.abs(dx) + Math.abs(dy);
+      if (dragDistRef.current > 6) pointerDrag.moved = true;
+      yawRef.current -= dx * 0.0035;
+      pitchRef.current = Math.max(
+        -1.45,
+        Math.min(1.45, pitchRef.current - dy * 0.0035),
+      );
+    };
+    const onUp = () => {
+      draggingRef.current = false;
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+    };
+  }, [gl]);
+
+  useFrame((_, delta) => {
+    const nav = useNav.getState();
+    const dt = Math.min(delta, 0.05);
+    camera.rotation.order = 'YXZ';
+
+    // 过渡动画：镜头飞向传送门 / 飞回大厅出生点
+    if (nav.transition === 'entering' && nav.pendingRoom) {
+      const room = ROOM_MAP[nav.pendingRoom];
+      const [px, , pz] = roomPosition(room.index, PORTAL_RADIUS);
+      // 停在传送门前方 1.6 米处（朝向圆心方向）
+      const a = roomAngle(room.index);
+      const tx = px - Math.sin(a) * 1.6;
+      const tz = pz - Math.cos(a) * 1.6;
+      const k = 1 - Math.exp(-3.2 * dt);
+      camera.position.x += (tx - camera.position.x) * k;
+      camera.position.z += (tz - camera.position.z) * k;
+      camera.position.y += (EYE_HEIGHT - camera.position.y) * k;
+      const targetYaw = yawToTarget(
+        [camera.position.x, EYE_HEIGHT, camera.position.z],
+        [px, EYE_HEIGHT, pz],
+      );
+      yawRef.current += clampAngle(targetYaw - yawRef.current) * k;
+      pitchRef.current += (0 - pitchRef.current) * k;
+      camera.rotation.y = yawRef.current;
+      camera.rotation.x = pitchRef.current;
+      return;
+    }
+    if (nav.transition === 'leaving') {
+      const k = 1 - Math.exp(-3.2 * dt);
+      camera.position.x += (SPAWN[0] - camera.position.x) * k;
+      camera.position.y += (SPAWN[1] - camera.position.y) * k;
+      camera.position.z += (SPAWN[2] - camera.position.z) * k;
+      yawRef.current += clampAngle(0 - yawRef.current) * k;
+      pitchRef.current += (0 - pitchRef.current) * k;
+      camera.rotation.y = yawRef.current;
+      camera.rotation.x = pitchRef.current;
+      return;
+    }
+
+    // 房间内：锁定视角（房间壳是 2D 覆盖层）
+    if (nav.view !== 'hub') {
+      camera.rotation.y = yawRef.current;
+      camera.rotation.x = pitchRef.current;
+      return;
+    }
+
+    // 大厅自由移动
+    const keys = keysRef.current;
+    const joy = nav.moveVector;
+    let fwd =
+      (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
+      (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) +
+      joy.y;
+    let str =
+      (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
+      (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) +
+      joy.x;
+    const len = Math.hypot(fwd, str);
+    if (len > 1) {
+      fwd /= len;
+      str /= len;
+    }
+    const sin = Math.sin(yawRef.current);
+    const cos = Math.cos(yawRef.current);
+    // 前进方向 (-sin, 0, -cos)，右方向 (cos, 0, -sin)
+    const mx = -sin * fwd + cos * str;
+    const mz = -cos * fwd - sin * str;
+    camera.position.x += mx * MOVE_SPEED * dt;
+    camera.position.z += mz * MOVE_SPEED * dt;
+    // 限制在圆形场地内
+    const r = Math.hypot(camera.position.x, camera.position.z);
+    if (r > ARENA_RADIUS) {
+      camera.position.x *= ARENA_RADIUS / r;
+      camera.position.z *= ARENA_RADIUS / r;
+    }
+    camera.position.y = EYE_HEIGHT;
+    camera.rotation.y = yawRef.current;
+    camera.rotation.x = pitchRef.current;
+  });
+
+  return null;
+}
