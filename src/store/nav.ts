@@ -49,6 +49,7 @@ export const useNav = create<NavState>()((set, get) => ({
     set({ transition: 'entering', pendingRoom: id });
   },
   finishEntering: () => {
+    if (get().transition !== 'entering') return;
     const { pendingRoom } = get();
     if (!pendingRoom) return;
     set({ view: pendingRoom, transition: 'idle', pendingRoom: null });
@@ -58,6 +59,7 @@ export const useNav = create<NavState>()((set, get) => ({
     set({ transition: 'leaving' });
   },
   finishLeaving: () => {
+    if (get().transition !== 'leaving') return;
     set({ view: 'hub', transition: 'idle' });
   },
   setQuality: (quality) => set({ quality }),

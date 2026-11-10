@@ -4,11 +4,11 @@ import { useNav } from '../store/nav';
 import { ROOM_MAP, roomAngle, roomPosition } from '../lib/rooms';
 import { pointerDrag } from './pointerState';
 
-const SPAWN: [number, number, number] = [0, 2.2, 9];
+const SPAWN: [number, number, number] = [0, 2.2, 9.5];
 const EYE_HEIGHT = 2.2;
 const MOVE_SPEED = 4.5;
-const ARENA_RADIUS = 9.4;
-const PORTAL_RADIUS = 7;
+const ARENA_RADIUS = 10.2;
+const PORTAL_RADIUS = 5.5;
 
 function clampAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -66,6 +66,8 @@ export function Controls() {
     };
     const onMove = (e: PointerEvent) => {
       if (!draggingRef.current) return;
+      // 过渡期间锁定环视输入，避免与镜头飞行插值打架
+      if (useNav.getState().transition !== 'idle') return;
       const dx = e.clientX - lastRef.current.x;
       const dy = e.clientY - lastRef.current.y;
       lastRef.current = { x: e.clientX, y: e.clientY };
@@ -115,6 +117,12 @@ export function Controls() {
       );
       yawRef.current += clampAngle(targetYaw - yawRef.current) * k;
       pitchRef.current += (0 - pitchRef.current) * k;
+      // 快到时直接落位，避免过渡结束时停在目标前几十厘米
+      if (Math.hypot(tx - camera.position.x, tz - camera.position.z) < 0.08) {
+        camera.position.set(tx, EYE_HEIGHT, tz);
+        yawRef.current = targetYaw;
+        pitchRef.current = 0;
+      }
       camera.rotation.y = yawRef.current;
       camera.rotation.x = pitchRef.current;
       return;
@@ -126,6 +134,18 @@ export function Controls() {
       camera.position.z += (SPAWN[2] - camera.position.z) * k;
       yawRef.current += clampAngle(0 - yawRef.current) * k;
       pitchRef.current += (0 - pitchRef.current) * k;
+      // 快到时直接落位到出生点，避免每次落点偏差
+      if (
+        Math.hypot(
+          SPAWN[0] - camera.position.x,
+          SPAWN[1] - camera.position.y,
+          SPAWN[2] - camera.position.z,
+        ) < 0.08
+      ) {
+        camera.position.set(SPAWN[0], SPAWN[1], SPAWN[2]);
+        yawRef.current = 0;
+        pitchRef.current = 0;
+      }
       camera.rotation.y = yawRef.current;
       camera.rotation.x = pitchRef.current;
       return;

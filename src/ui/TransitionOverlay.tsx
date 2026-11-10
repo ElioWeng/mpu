@@ -17,7 +17,7 @@ export function TransitionOverlay() {
   return (
     <div
       className={`pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#050510] transition-opacity duration-500 ${
-        active ? 'opacity-100' : 'opacity-0'
+        active ? 'opacity-70' : 'opacity-0'
       }`}
       aria-hidden={!active}
     >

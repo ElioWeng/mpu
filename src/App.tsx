@@ -6,6 +6,7 @@ import { MainHub } from './scene/MainHub';
 import { HubHud } from './ui/HubHud';
 import { RoomShell } from './ui/RoomShell';
 import { TransitionOverlay } from './ui/TransitionOverlay';
+import { SceneErrorBoundary } from './ui/SceneErrorBoundary';
 
 const SCENE_TIMEOUT_MS = 20000;
 
@@ -49,6 +50,7 @@ export default function App() {
   const [webglOk] = useState(() => isWebGLAvailable());
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneTimedOut, setSceneTimedOut] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const view = useNav((s) => s.view);
   const transition = useNav((s) => s.transition);
   const finishEntering = useNav((s) => s.finishEntering);
@@ -88,12 +90,21 @@ export default function App() {
 
   return (
     <div className="relative h-dvh w-screen overflow-hidden bg-[#050510]">
-      <MainHub onReady={() => setSceneReady(true)} />
-      {!sceneReady && !sceneTimedOut && <LoadingOverlay />}
+      <SceneErrorBoundary>
+        <MainHub onReady={() => setSceneReady(true)} onContextLost={() => setContextLost(true)} />
+      </SceneErrorBoundary>
+      {!sceneReady && !sceneTimedOut && !contextLost && <LoadingOverlay />}
       {sceneTimedOut && !sceneReady && (
         <ErrorPanel
           title="3D 场景加载超时"
           message="场景在 20 秒内没有加载完成，可能是网络或设备性能问题。请检查网络后重新加载。"
+          onRetry={() => window.location.reload()}
+        />
+      )}
+      {contextLost && (
+        <ErrorPanel
+          title="3D 渲染上下文丢失"
+          message="浏览器回收了 WebGL 上下文（常见于切换到后台或内存紧张时），画面无法继续渲染。请重新加载页面恢复。"
           onRetry={() => window.location.reload()}
         />
       )}

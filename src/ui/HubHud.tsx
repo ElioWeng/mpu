@@ -40,6 +40,8 @@ function Joystick() {
       ref={padRef}
       className="pointer-events-auto relative h-28 w-28 shrink-0 touch-none rounded-full border border-white/25 bg-white/5 backdrop-blur-md"
       onPointerDown={(e) => {
+        // 只在空闲时接管，避免第二根手指抢占第一根手指的摇杆
+        if (activePointer.current !== null) return;
         activePointer.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         update(e.clientX, e.clientY);
@@ -47,8 +49,13 @@ function Joystick() {
       onPointerMove={(e) => {
         if (activePointer.current === e.pointerId) update(e.clientX, e.clientY);
       }}
-      onPointerUp={reset}
-      onPointerCancel={reset}
+      onPointerUp={(e) => {
+        // 只响应当前手指的抬起，第二根手指抬起不重置
+        if (e.pointerId === activePointer.current) reset();
+      }}
+      onPointerCancel={(e) => {
+        if (e.pointerId === activePointer.current) reset();
+      }}
     >
       <div
         className="absolute left-1/2 top-1/2 h-12 w-12 rounded-full border border-white/40 bg-white/25"
