@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { Suspense } from 'react';
+import { act, Suspense } from 'react';
 import { useNav } from '../store/nav';
 import { getRoomSceneComponent } from './roomScenes';
 import type { WorldRoomId } from '../lib/world';
@@ -39,8 +39,12 @@ describe('房间场景懒加载（roomScenes）', () => {
     render(<Harness />);
     expect(screen.queryByTestId('room-scene-cinema')).toBeNull();
 
-    useNav.getState().enterRoom('cinema');
-    useNav.getState().finishEntering();
+    // 直接改 useNav 状态会触发 Harness 重渲染，必须包在 act() 里，
+    // 否则 React 报 act() 警告（审查 M5）。
+    act(() => {
+      useNav.getState().enterRoom('cinema');
+      useNav.getState().finishEntering();
+    });
     await waitFor(() => {
       expect(screen.getByTestId('room-scene-cinema')).toBeTruthy();
     });
@@ -48,8 +52,10 @@ describe('房间场景懒加载（roomScenes）', () => {
     expect(screen.getByText('影院')).toBeTruthy();
     expect(screen.getByText(/未开放/)).toBeTruthy();
 
-    useNav.getState().returnToHub();
-    useNav.getState().finishLeaving();
+    act(() => {
+      useNav.getState().returnToHub();
+      useNav.getState().finishLeaving();
+    });
     await waitFor(() => {
       expect(screen.queryByTestId('room-scene-cinema')).toBeNull();
     });
@@ -62,8 +68,10 @@ describe('房间场景懒加载（roomScenes）', () => {
 
   it('进入旧房间（music）同样走懒加载挂载', async () => {
     render(<Harness />);
-    useNav.getState().enterRoom('music');
-    useNav.getState().finishEntering();
+    act(() => {
+      useNav.getState().enterRoom('music');
+      useNav.getState().finishEntering();
+    });
     await waitFor(() => {
       expect(screen.getByTestId('room-scene-music')).toBeTruthy();
     });
