@@ -54,11 +54,15 @@ class ProbeErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-/** 探针立方体放在大厅边缘 [-3.2, 0.8, 6.8]，不挡出生点视线与 8 个传送门 */
+/** 探针立方体放在出生点正前方视野内 [-1.2, 1.0, 5.5]：
+ * 出生点 [0, 2.2, 9.5] 朝 -Z 看，探针偏左约 17°、俯约 16°，
+ * 在 60° 视场内，探针截图 glb-probe-desktop.png 能直接看见立方体
+ * （审查 M3：原位置 [-3.2, 0.8, 6.8] 偏左约 50°，在视野外，截图看不见）。
+ * 只在 ?probe=glb 时挂载，不影响正常大厅画面。 */
 export function GlbProbe() {
   return (
     <ProbeErrorBoundary>
-      <ProbeModel position={[-3.2, 0.8, 6.8]} />
+      <ProbeModel position={[-1.2, 1.0, 5.5]} />
     </ProbeErrorBoundary>
   );
 }
