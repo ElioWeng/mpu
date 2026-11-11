@@ -113,7 +113,7 @@ def run_part_b(page, errors):
     check("广场面板列出游戏厅", page.locator(".z-30 button:has-text('游戏厅')").count() == 1)
     check("广场面板列出创意工坊", page.locator(".z-30 button:has-text('创意工坊')").count() == 1)
     check("广场面板列出声音实验室", page.locator(".z-30 button:has-text('声音实验室')").count() == 1)
-    check("广场面板不列出隐藏房间保险库", page.locator(".z-30 button:has-text('保险库')").count() == 0)
+    check("广场面板列出建造工坊", page.locator(".z-30 button:has-text('建造工坊')").count() == 1)
     page.screenshot(path=str(OUT / "plaza-entertainment-desktop.png"))
     page.locator(".z-30 button:has-text('影院')").click()
     page.wait_for_timeout(400)
@@ -130,6 +130,32 @@ def run_part_b(page, errors):
     except Exception:
         check("从新房间返回大厅", False, "8s 内未回到大厅")
     check("懒加载标记卸载（cinema）", page.locator('[data-room-scene="cinema"]').count() == 0)
+
+    # 5b. 智能区广场：保险库（vault）属于智能区且为 hidden——面板不列出它，
+    # 但提示“另有 1 个未发现的隐藏空间”。（审查 M2：断言原在娱乐区广场是错的，
+    # vault 修复后属于智能区。）
+    page.locator("div.overflow-x-auto button:has-text('智能区广场')").click()
+    page.wait_for_timeout(400)
+    check("过渡遮罩出现（智能区广场）", page.locator("text=正在进入 智能区广场").count() >= 1)
+    page.wait_for_timeout(2000)
+    check("广场面板显示智能区广场", page.locator("text=智能区广场").count() >= 1)
+    check("广场面板列出智能体都市", page.locator(".z-30 button:has-text('智能体都市')").count() == 1)
+    check("广场面板列出网络安全中心", page.locator(".z-30 button:has-text('网络安全中心')").count() == 1)
+    check("广场面板列出研究室", page.locator(".z-30 button:has-text('研究室')").count() == 1)
+    check("广场面板列出世界模拟室", page.locator(".z-30 button:has-text('世界模拟室')").count() == 1)
+    check("广场面板列出天文台", page.locator(".z-30 button:has-text('天文台')").count() == 1)
+    check("广场面板不列出隐藏房间保险库", page.locator(".z-30 button:has-text('保险库')").count() == 0)
+    check(
+        "智能区广场提示另有 1 个未发现的隐藏空间",
+        page.locator("text=另有 1 个未发现的隐藏空间").count() >= 1,
+    )
+    page.screenshot(path=str(OUT / "plaza-intelligence-desktop.png"))
+    page.locator("button:text-is('← 返回大厅')").click()
+    try:
+        page.wait_for_selector("text=MUSE PERSONAL UNIVERSE", timeout=8000)
+        check("从智能区广场返回大厅", True)
+    except Exception:
+        check("从智能区广场返回大厅", False, "8s 内未回到大厅")
 
     # 6. 画质三档：高 → 中 → 低，场景仍在
     for label in ["高画质", "中画质", "低画质"]:

@@ -90,10 +90,11 @@ def main():
         mob.wait_for_timeout(2200)
         check("移动端进入生活区广场", mob.locator("text=生活区广场").count() >= 1)
         check(
-            "移动端生活区广场列出 3 个房间",
+            "移动端生活区广场列出 4 个房间",
             mob.locator(".z-30 button:has-text('生活花园')").count() == 1
             and mob.locator(".z-30 button:has-text('财务室')").count() == 1
-            and mob.locator(".z-30 button:has-text('梦境小屋')").count() == 1,
+            and mob.locator(".z-30 button:has-text('梦境小屋')").count() == 1
+            and mob.locator(".z-30 button:has-text('探索者驿站')").count() == 1,
         )
         mob.screenshot(path=str(OUT / "plaza-living-mobile.png"))
         check("移动端无页面错误", len(merrs) == 0, f"errors={merrs[:3]}")
