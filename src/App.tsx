@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useNav } from './store/nav';
-import { ROOM_MAP } from './lib/rooms';
+import { getRoomSceneComponent } from './scene/roomScenes';
 import { isWebGLAvailable } from './lib/webgl';
 import { MainHub } from './scene/MainHub';
 import { HubHud } from './ui/HubHud';
-import { RoomShell } from './ui/RoomShell';
+import { PlazaShell } from './ui/PlazaShell';
 import { TransitionOverlay } from './ui/TransitionOverlay';
 import { SceneErrorBoundary } from './ui/SceneErrorBoundary';
 
@@ -52,7 +52,11 @@ export default function App() {
   const [sceneTimedOut, setSceneTimedOut] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const view = useNav((s) => s.view);
+  const plaza = useNav((s) => s.plaza);
   const transition = useNav((s) => s.transition);
+  // 房间视图才取懒加载场景组件（缓存的 React.lazy 组件；离开房间即卸载）
+  const isRoomView = view !== 'hub' && view !== 'plaza';
+  const RoomSceneComponent = isRoomView ? getRoomSceneComponent(view) : null;
   const finishEntering = useNav((s) => s.finishEntering);
   const finishLeaving = useNav((s) => s.finishLeaving);
 
@@ -110,7 +114,20 @@ export default function App() {
         />
       )}
       {sceneReady && view === 'hub' && <HubHud />}
-      {view !== 'hub' && <RoomShell room={ROOM_MAP[view]} />}
+      {view === 'plaza' && plaza && <PlazaShell district={plaza} />}
+      {isRoomView && RoomSceneComponent && (
+        <Suspense
+          fallback={
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#050510]/72 p-4 backdrop-blur-sm">
+              <p className="animate-pulse text-sm tracking-widest text-white/70">
+                正在加载房间 …
+              </p>
+            </div>
+          }
+        >
+          <RoomSceneComponent roomId={view} />
+        </Suspense>
+      )}
       <TransitionOverlay />
     </div>
   );
