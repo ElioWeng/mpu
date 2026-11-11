@@ -8,6 +8,13 @@ import { HoloCore } from './HoloCore';
 import { RoomPortal } from './RoomPortal';
 import { Controls } from './Controls';
 import { PortalLabels } from './PortalLabels';
+import { DistrictPlaza } from './DistrictPlaza';
+import { GlbProbe } from './GlbProbe';
+
+// GLB 探针只在 ?probe=glb 时挂载（默认大厅不带探针，避免污染正常画面）
+const GLB_PROBE_ENABLED =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('probe') === 'glb';
 
 // 传送门圆环半径见 lib/rooms.ts 的 PORTAL_RADIUS（5.5m）
 
@@ -112,6 +119,9 @@ export function MainHub({ onReady, onContextLost }: MainHubProps) {
             />
           );
         })}
+        {/* 4 个分区广场（程序化几何体；大厅→广场的走廊真实几何体是 Phase 3，NOT IMPLEMENTED） */}
+        <DistrictPlaza />
+        {GLB_PROBE_ENABLED && <GlbProbe />}
         <Stars radius={70} depth={40} count={starCount} factor={3.2} saturation={0.4} fade speed={0.6} />
         <Controls />
         <PortalLabels />

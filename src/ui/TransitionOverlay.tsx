@@ -1,18 +1,21 @@
 import { useNav } from '../store/nav';
-import { ROOM_MAP } from '../lib/rooms';
+import { DISTRICT_MAP, WORLD_MAP } from '../lib/world';
 
-// 进出房间的过渡遮罩：淡入淡出 + 目标提示
+// 进出房间/广场的过渡遮罩：淡入淡出 + 目标提示
 export function TransitionOverlay() {
   const transition = useNav((s) => s.transition);
   const pendingRoom = useNav((s) => s.pendingRoom);
+  const pendingPlaza = useNav((s) => s.pendingPlaza);
 
   const active = transition !== 'idle';
-  const label =
-    transition === 'entering' && pendingRoom
-      ? `正在进入 ${ROOM_MAP[pendingRoom].nameZh} …`
-      : transition === 'leaving'
-        ? '正在返回大厅 …'
-        : '';
+  let label = '';
+  if (transition === 'entering' && pendingRoom) {
+    label = `正在进入 ${WORLD_MAP[pendingRoom].nameZh} …`;
+  } else if (transition === 'entering' && pendingPlaza) {
+    label = `正在进入 ${DISTRICT_MAP[pendingPlaza].nameZh}广场 …`;
+  } else if (transition === 'leaving') {
+    label = '正在返回大厅 …';
+  }
 
   return (
     <div

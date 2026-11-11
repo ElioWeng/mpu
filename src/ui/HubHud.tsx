@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react';
 import { useNav, QUALITY_LABEL, type Quality } from '../store/nav';
 import { ROOMS } from '../lib/rooms';
+import { DISTRICTS } from '../lib/world';
+
+const PLAZAS = DISTRICTS.filter((d) => d.id !== 'central');
 
 const QUALITIES: Quality[] = ['high', 'medium', 'low'];
 
@@ -70,6 +73,7 @@ export function HubHud() {
   const quality = useNav((s) => s.quality);
   const setQuality = useNav((s) => s.setQuality);
   const enterRoom = useNav((s) => s.enterRoom);
+  const enterPlaza = useNav((s) => s.enterPlaza);
   const isTouch =
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(pointer: coarse)').matches ?? false);
@@ -83,7 +87,7 @@ export function HubHud() {
             MUSE PERSONAL UNIVERSE
           </h1>
           <p className="mt-1 text-xs text-white/60 sm:text-sm">
-            私人 3D 沉浸式 AI 空间 · Phase 1 中央大厅
+            私人 3D 沉浸式 AI 空间 · 2.0 Phase 1 中央大厅
           </p>
         </div>
         {/* 画质切换 */}
@@ -119,6 +123,21 @@ export function HubHud() {
                 style={{ backgroundColor: room.color }}
               />
               {room.nameZh}
+            </button>
+          ))}
+          {/* 分区广场快捷导航（2.0 Phase 1 新增） */}
+          {PLAZAS.map((district) => (
+            <button
+              key={district.id}
+              type="button"
+              onClick={() => enterPlaza(district.id)}
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 px-2.5 py-1 text-xs whitespace-nowrap text-white/85 transition-colors hover:bg-white/15 hover:text-white"
+            >
+              <span
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: district.color }}
+              />
+              {district.nameZh}广场
             </button>
           ))}
         </div>

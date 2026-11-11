@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useNav } from '../store/nav';
-import { PORTAL_RADIUS, ROOM_MAP, roomAngle, roomPosition } from '../lib/rooms';
+import { DISTRICT_MAP, WORLD_MAP } from '../lib/world';
 import { pointerDrag } from './pointerState';
 
 const SPAWN: [number, number, number] = [0, 2.2, 9.5];
@@ -105,23 +105,31 @@ export function Controls() {
     const flightDt = Math.min(delta, 1.0);
     camera.rotation.order = 'YXZ';
 
-    // 过渡动画：镜头飞向传送门 / 飞回大厅出生点
-    if (nav.transition === 'entering' && nav.pendingRoom) {
-      const room = ROOM_MAP[nav.pendingRoom];
-      const [px, , pz] = roomPosition(room.index, PORTAL_RADIUS);
-      // 停在传送门前方 1.6 米处（朝向圆心方向）
-      const a = roomAngle(room.index);
-      const tx = px - Math.sin(a) * 1.6;
-      const tz = pz - Math.cos(a) * 1.6;
-      // 速率 5.5/s：最远 13.2m 的飞行在 1s 内收敛到 0.01m 量级，落位 snap 一定能触发
+    // 过渡动画：镜头飞向传送门 / 广场 / 飞回大厅出生点
+    // 目标统一取自世界注册表 world.ts 的 entry（房间）或广场中心（广场）。
+    // 注意：大厅→广场、广场→房间之间 Phase 1 只做传送飞行；走廊真实几何体
+    // 是 Phase 3 的事（NOT IMPLEMENTED），飞行穿越的空白处不是走廊。
+    if (nav.transition === 'entering' && (nav.pendingRoom || nav.pendingPlaza)) {
+      let tx: number;
+      let tz: number;
+      let targetYaw: number;
+      if (nav.pendingRoom) {
+        const entry = WORLD_MAP[nav.pendingRoom].entry;
+        [tx, , tz] = entry.position;
+        targetYaw = entry.yaw;
+      } else {
+        // 广场：停在广场中心朝大厅方向 8m 处（广场半径 7m 的外缘），面向广场中心
+        const plaza = DISTRICT_MAP[nav.pendingPlaza!].plaza;
+        const len = Math.hypot(plaza[0], plaza[2]) || 1;
+        tx = plaza[0] - (plaza[0] / len) * 8;
+        tz = plaza[2] - (plaza[2] / len) * 8;
+        targetYaw = yawToTarget([tx, EYE_HEIGHT, tz], [plaza[0], EYE_HEIGHT, plaza[2]]);
+      }
+      // 速率 5.5/s：最远约 24m 的飞行在 2s 内收敛到 0.01m 量级，落位 snap 一定能触发
       const k = 1 - Math.exp(-5.5 * flightDt);
       camera.position.x += (tx - camera.position.x) * k;
       camera.position.z += (tz - camera.position.z) * k;
       camera.position.y += (EYE_HEIGHT - camera.position.y) * k;
-      const targetYaw = yawToTarget(
-        [camera.position.x, EYE_HEIGHT, camera.position.z],
-        [px, EYE_HEIGHT, pz],
-      );
       yawRef.current += clampAngle(targetYaw - yawRef.current) * k;
       pitchRef.current += (0 - pitchRef.current) * k;
       // 快到时直接落位，避免过渡结束时停在目标前几十厘米
