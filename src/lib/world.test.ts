@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DISTRICTS,
+  EXPECTED_DISTRICTS,
   WORLD_MAP,
   WORLD_ROOMS,
   roomsOfDistrict,
@@ -20,10 +21,17 @@ describe('世界注册表（world.ts）', () => {
   it('5 个区全部注册，中央区 9 空间、其余 4 区共 16 个新房间', () => {
     expect(DISTRICTS).toHaveLength(5);
     expect(roomsOfDistrict('central')).toHaveLength(8); // main-hub 不计在内
-    expect(roomsOfDistrict('living')).toHaveLength(3);
-    expect(roomsOfDistrict('entertainment')).toHaveLength(4);
-    expect(roomsOfDistrict('intelligence')).toHaveLength(4);
-    expect(roomsOfDistrict('world')).toHaveLength(5);
+    expect(roomsOfDistrict('living')).toHaveLength(4);
+    expect(roomsOfDistrict('entertainment')).toHaveLength(5);
+    expect(roomsOfDistrict('intelligence')).toHaveLength(6);
+    expect(roomsOfDistrict('world')).toHaveLength(1); // 世界区仅 living-world，按 Ma 规格
+  });
+
+  it('25 个房间的 district 逐项与期望分区表一致（与 validateWorld 共用同一张表）', () => {
+    expect(Object.keys(EXPECTED_DISTRICTS)).toHaveLength(25);
+    for (const room of WORLD_ROOMS) {
+      expect(room.district, `房间 ${room.id}`).toBe(EXPECTED_DISTRICTS[room.id]);
+    }
   });
 
   it('自检 validateWorld() 通过；故意破坏的注册表会被抓出', () => {
@@ -40,6 +48,11 @@ describe('世界注册表（world.ts）', () => {
       r.id === 'lab' ? { ...r, exits: ['no-such-room'] } : r,
     );
     expect(() => validateWorld(badExit)).toThrow(/exits/);
+    // 改一个房间的分区 → 期望分区表比对抓出（报错写明期望区与实际区）
+    const badDistrict = WORLD_ROOMS.map((r) =>
+      r.id === 'builders' ? { ...r, district: 'intelligence' as const } : r,
+    );
+    expect(() => validateWorld(badDistrict)).toThrow(/builders.*期望 entertainment，实际 intelligence/);
   });
 
   it('8 个旧房间字段与 rooms.ts 一字不差', () => {

@@ -312,7 +312,7 @@ const NEW_ROOM_SPECS: NewRoomSpec[] = [
   },
   {
     id: 'builders',
-    district: 'intelligence',
+    district: 'entertainment',
     nameEn: 'BUILDERS',
     nameZh: '建造工坊',
     color: '#a3e635',
@@ -357,7 +357,7 @@ const NEW_ROOM_SPECS: NewRoomSpec[] = [
   },
   {
     id: 'explorer',
-    district: 'world',
+    district: 'living',
     nameEn: 'EXPLORER',
     nameZh: '探索者驿站',
     color: '#38bdf8',
@@ -368,7 +368,7 @@ const NEW_ROOM_SPECS: NewRoomSpec[] = [
   },
   {
     id: 'world-simulation',
-    district: 'world',
+    district: 'intelligence',
     nameEn: 'WORLD SIMULATION',
     nameZh: '世界模拟室',
     color: '#818cf8',
@@ -380,7 +380,7 @@ const NEW_ROOM_SPECS: NewRoomSpec[] = [
   },
   {
     id: 'observatory',
-    district: 'world',
+    district: 'intelligence',
     nameEn: 'OBSERVATORY',
     nameZh: '天文台',
     color: '#e879f9',
@@ -391,7 +391,7 @@ const NEW_ROOM_SPECS: NewRoomSpec[] = [
   },
   {
     id: 'vault',
-    district: 'world',
+    district: 'intelligence',
     nameEn: 'VAULT',
     nameZh: '保险库',
     color: '#f59e0b',
@@ -496,6 +496,40 @@ const LEGACY_ROOMS: WorldRoomDef[] = ROOMS.map((room) => {
   };
 });
 
+/** 期望分区表（25 个 id → district，单一事实来源）：
+ * 权威依据是 Ma 的 2.0 规格分区表——中央区 9（main-hub + 8 个 1.0 房间）、
+ * 生活区 4、娱乐区 5、智能区 6、世界区 1（仅 living-world）。
+ * Phase 0 报告“每广场 3–6 个房间”只是布局泛述，不能推翻逐房间分区表；
+ * WORLD 只有 1 个房间是按规格来的，不是错误。
+ * validateWorld() 与 world.test.ts 共用此表逐项比对。 */
+export const EXPECTED_DISTRICTS: Record<WorldRoomId, DistrictId> = {
+  'main-hub': 'central',
+  'ai-core': 'central',
+  command: 'central',
+  archive: 'central',
+  lab: 'central',
+  music: 'central',
+  memory: 'central',
+  automation: 'central',
+  settings: 'central',
+  'life-garden': 'living',
+  finance: 'living',
+  'dream-room': 'living',
+  explorer: 'living',
+  cinema: 'entertainment',
+  arcade: 'entertainment',
+  creative: 'entertainment',
+  'sound-lab': 'entertainment',
+  builders: 'entertainment',
+  'agent-city': 'intelligence',
+  'cyber-center': 'intelligence',
+  research: 'intelligence',
+  'world-simulation': 'intelligence',
+  observatory: 'intelligence',
+  vault: 'intelligence',
+  'living-world': 'world',
+};
+
 /** 世界注册表：恰好 25 行，单一事实来源 */
 export const WORLD_ROOMS: WorldRoomDef[] = [MAIN_HUB, ...LEGACY_ROOMS, ...buildNewRooms()];
 
@@ -537,6 +571,13 @@ export function validateWorld(rooms: WorldRoomDef[] = WORLD_ROOMS): void {
   for (const room of rooms) {
     if (!districtIds.has(room.district)) {
       errors.push(`房间 ${room.id} 的 district 引用无效：${room.district}`);
+    }
+    // 逐房间比对期望分区表（Ma 的 2.0 规格分区表为准）
+    const expected = EXPECTED_DISTRICTS[room.id];
+    if (expected === undefined) {
+      errors.push(`房间 ${room.id} 不在期望分区表里`);
+    } else if (room.district !== expected) {
+      errors.push(`房间 ${room.id} 的分区错误：期望 ${expected}，实际 ${room.district}`);
     }
     for (const exit of room.exits) {
       if (!validExits.has(exit)) {
