@@ -85,6 +85,72 @@ describe('导航 store（useNav）', () => {
   });
 });
 
+describe('导航 store 扩展：广场与 25 房间（2.0 Phase 1）', () => {
+  beforeEach(() => {
+    useNav.setState({
+      view: 'hub',
+      plaza: null,
+      transition: 'idle',
+      pendingRoom: null,
+      pendingPlaza: null,
+      quality: 'high',
+      moveVector: { x: 0, y: 0 },
+    });
+  });
+
+  it('enterPlaza → entering，finishEntering → 进入广场视图', () => {
+    useNav.getState().enterPlaza('living');
+    expect(useNav.getState().transition).toBe('entering');
+    expect(useNav.getState().pendingPlaza).toBe('living');
+    expect(useNav.getState().view).toBe('hub');
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('plaza');
+    expect(useNav.getState().plaza).toBe('living');
+    expect(useNav.getState().transition).toBe('idle');
+  });
+
+  it('中央区没有独立广场：enterPlaza("central") 是空操作', () => {
+    useNav.getState().enterPlaza('central');
+    expect(useNav.getState().view).toBe('hub');
+    expect(useNav.getState().transition).toBe('idle');
+  });
+
+  it('从广场返回大厅：returnToHub → finishLeaving → hub 且 plaza 清空', () => {
+    useNav.getState().enterPlaza('world');
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('plaza');
+    useNav.getState().returnToHub();
+    useNav.getState().finishLeaving();
+    expect(useNav.getState().view).toBe('hub');
+    expect(useNav.getState().plaza).toBeNull();
+  });
+
+  it('从广场可以直接进入本区新房间', () => {
+    useNav.getState().enterPlaza('entertainment');
+    useNav.getState().finishEntering();
+    useNav.getState().enterRoom('cinema');
+    expect(useNav.getState().pendingRoom).toBe('cinema');
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('cinema');
+  });
+
+  it('enterRoom("main-hub") 等价于返回大厅', () => {
+    useNav.getState().enterRoom('lab');
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('lab');
+    useNav.getState().enterRoom('main-hub');
+    expect(useNav.getState().transition).toBe('leaving');
+    useNav.getState().finishLeaving();
+    expect(useNav.getState().view).toBe('hub');
+  });
+
+  it('从大厅可以直接进入新房间（cinema）', () => {
+    useNav.getState().enterRoom('cinema');
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('cinema');
+  });
+});
+
 describe('房间定义（ROOMS）', () => {
   it('恰好 8 个房间，id 唯一', () => {
     expect(ROOMS).toHaveLength(8);
