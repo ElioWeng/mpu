@@ -62,6 +62,16 @@ describe('导航 store（useNav）', () => {
     expect(useNav.getState().transition).toBe('idle');
   });
 
+  it('finishEntering / finishLeaving 带 transition 守卫：状态不对时是空操作', () => {
+    // idle 时调用 finishEntering 不应切视图
+    useNav.getState().finishEntering();
+    expect(useNav.getState().view).toBe('hub');
+    // idle 时调用 finishLeaving 不应切视图
+    useNav.setState({ view: 'music', transition: 'idle', pendingRoom: null });
+    useNav.getState().finishLeaving();
+    expect(useNav.getState().view).toBe('music');
+  });
+
   it('setQuality / setMoveVector 正常更新', () => {
     const s = useNav.getState();
     s.setQuality('low');

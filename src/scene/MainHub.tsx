@@ -1,15 +1,15 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Grid, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { useNav } from '../store/nav';
-import { ROOMS, roomAngle, roomPosition } from '../lib/rooms';
+import { PORTAL_RADIUS, ROOMS, roomAngle, roomPosition } from '../lib/rooms';
 import { HoloCore } from './HoloCore';
 import { RoomPortal } from './RoomPortal';
 import { Controls } from './Controls';
+import { PortalLabels } from './PortalLabels';
 
-// 传送门圆环半径：5.5m——离出生点足够远，最近两门不再贴脸切过画面边缘
-const PORTAL_RADIUS = 5.5;
+// 传送门圆环半径见 lib/rooms.ts 的 PORTAL_RADIUS（5.5m）
 
 interface MainHubProps {
   /** 首帧绘制成功后调用（而非渲染器刚创建时） */
@@ -55,12 +55,6 @@ function FovSync() {
 export function MainHub({ onReady, onContextLost }: MainHubProps) {
   const quality = useNav((s) => s.quality);
   const enterRoom = useNav((s) => s.enterRoom);
-  // 传送门标签延后挂载：drei Html 在首批挂载时第一个会丢渲染，首帧后再挂全部正常
-  const [labelsOn, setLabelsOn] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setLabelsOn(true), 300);
-    return () => window.clearTimeout(t);
-  }, []);
 
   const dpr: [number, number] =
     quality === 'high' ? [1, 2] : quality === 'medium' ? [1, 1.5] : [1, 1];
@@ -115,12 +109,12 @@ export function MainHub({ onReady, onContextLost }: MainHubProps) {
               position={pos}
               rotationY={rotationY}
               onEnter={enterRoom}
-              showLabel={labelsOn}
             />
           );
         })}
         <Stars radius={70} depth={40} count={starCount} factor={3.2} saturation={0.4} fade speed={0.6} />
         <Controls />
+        <PortalLabels />
         <FovSync />
         <FirstFrameReporter onReady={onReady} />
       </Suspense>

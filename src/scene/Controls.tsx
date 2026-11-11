@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useNav } from '../store/nav';
-import { ROOM_MAP, roomAngle, roomPosition } from '../lib/rooms';
+import { PORTAL_RADIUS, ROOM_MAP, roomAngle, roomPosition } from '../lib/rooms';
 import { pointerDrag } from './pointerState';
 
 const SPAWN: [number, number, number] = [0, 2.2, 9.5];
 const EYE_HEIGHT = 2.2;
 const MOVE_SPEED = 4.5;
 const ARENA_RADIUS = 10.2;
-const PORTAL_RADIUS = 5.5;
 
 function clampAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -66,8 +65,12 @@ export function Controls() {
     };
     const onMove = (e: PointerEvent) => {
       if (!draggingRef.current) return;
-      // 过渡期间锁定环视输入，避免与镜头飞行插值打架
-      if (useNav.getState().transition !== 'idle') return;
+      // 过渡期间锁定环视输入，避免与镜头飞行插值打架；
+      // 同时同步 lastRef，否则松锁瞬间会把过渡期间的累计位移一次性算进 yaw
+      if (useNav.getState().transition !== 'idle') {
+        lastRef.current = { x: e.clientX, y: e.clientY };
+        return;
+      }
       const dx = e.clientX - lastRef.current.x;
       const dy = e.clientY - lastRef.current.y;
       lastRef.current = { x: e.clientX, y: e.clientY };
@@ -97,6 +100,9 @@ export function Controls() {
   useFrame((_, delta) => {
     const nav = useNav.getState();
     const dt = Math.min(delta, 0.05);
+    // 过渡飞行用真实帧间隔（上限 1s）：指数插值本身无超调，大步长也安全；
+    // 若像自由移动那样钳制到 0.05，低帧率下模拟时间会远远慢于墙钟时间，定时器到时也飞不到落位点。
+    const flightDt = Math.min(delta, 1.0);
     camera.rotation.order = 'YXZ';
 
     // 过渡动画：镜头飞向传送门 / 飞回大厅出生点
@@ -107,7 +113,8 @@ export function Controls() {
       const a = roomAngle(room.index);
       const tx = px - Math.sin(a) * 1.6;
       const tz = pz - Math.cos(a) * 1.6;
-      const k = 1 - Math.exp(-3.2 * dt);
+      // 速率 5.5/s：最远 13.2m 的飞行在 1s 内收敛到 0.01m 量级，落位 snap 一定能触发
+      const k = 1 - Math.exp(-5.5 * flightDt);
       camera.position.x += (tx - camera.position.x) * k;
       camera.position.z += (tz - camera.position.z) * k;
       camera.position.y += (EYE_HEIGHT - camera.position.y) * k;
@@ -122,13 +129,15 @@ export function Controls() {
         camera.position.set(tx, EYE_HEIGHT, tz);
         yawRef.current = targetYaw;
         pitchRef.current = 0;
+        // 落位即完成过渡（到达驱动）：定时器只是后备，避免低帧率下定时器先到、相机停在半路
+        useNav.getState().finishEntering();
       }
       camera.rotation.y = yawRef.current;
       camera.rotation.x = pitchRef.current;
       return;
     }
     if (nav.transition === 'leaving') {
-      const k = 1 - Math.exp(-3.2 * dt);
+      const k = 1 - Math.exp(-5.5 * flightDt);
       camera.position.x += (SPAWN[0] - camera.position.x) * k;
       camera.position.y += (SPAWN[1] - camera.position.y) * k;
       camera.position.z += (SPAWN[2] - camera.position.z) * k;
@@ -145,6 +154,8 @@ export function Controls() {
         camera.position.set(SPAWN[0], SPAWN[1], SPAWN[2]);
         yawRef.current = 0;
         pitchRef.current = 0;
+        // 落位即完成过渡（到达驱动）：定时器只是后备，避免低帧率下定时器先到、相机停在半路
+        useNav.getState().finishLeaving();
       }
       camera.rotation.y = yawRef.current;
       camera.rotation.x = pitchRef.current;

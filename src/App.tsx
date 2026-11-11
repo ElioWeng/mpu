@@ -56,14 +56,15 @@ export default function App() {
   const finishEntering = useNav((s) => s.finishEntering);
   const finishLeaving = useNav((s) => s.finishLeaving);
 
-  // 过渡动画定时器：进入 900ms 后切换视图，返回 700ms 后切回大厅
+  // 过渡动画定时器：只是后备（正常情况下落位 snap 会先完成过渡）。
+  // 进入 / 返回各 2000ms 后强制切换视图，防止极端情况下过渡卡住。
   useEffect(() => {
     if (transition === 'entering') {
-      const t = window.setTimeout(finishEntering, 900);
+      const t = window.setTimeout(finishEntering, 2000);
       return () => window.clearTimeout(t);
     }
     if (transition === 'leaving') {
-      const t = window.setTimeout(finishLeaving, 700);
+      const t = window.setTimeout(finishLeaving, 2000);
       return () => window.clearTimeout(t);
     }
     return undefined;

@@ -131,6 +131,10 @@ export const ROOM_MAP: Record<RoomId, RoomDef> = Object.fromEntries(
   ROOMS.map((r) => [r.id, r]),
 ) as Record<RoomId, RoomDef>;
 
+/** 传送门圆环半径：5.5m——离出生点足够远，最近两门不再贴脸切过画面边缘。
+    飞行、场景、标签三处共用同一常量，改一处即全改。 */
+export const PORTAL_RADIUS = 5.5;
+
 /** 房间 i 在圆环上的角度（弧度）。整体偏移 22.5°，避免传送门正挡在大厅出生点视线正前方 */
 export function roomAngle(index: number): number {
   return (index / ROOMS.length) * Math.PI * 2 + Math.PI / 8;
